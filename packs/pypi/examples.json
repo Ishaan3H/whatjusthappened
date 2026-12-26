@@ -198,5 +198,149 @@
     "output": "Publishing tiny-shop (1.0.0) to PyPI\nHTTP Error 403: Forbidden",
     "rule": "package-published-poetry",
     "why": "The public website refused the upload"
+  },
+  {
+    "rule": "package-published-hatch",
+    "expect": "happened",
+    "why": "Published on the public website",
+    "command": "hatch publish",
+    "output": "dist/menu_tools-1.2.0.tar.gz ... success\n\n[menu-tools]\nhttps://pypi.org/project/menu-tools/1.2.0/",
+    "exitCode": 0
+  },
+  {
+    "rule": "package-published-hatch",
+    "expect": "nothing",
+    "why": "Published on the practice website",
+    "command": "hatch publish -r test",
+    "output": "dist/menu_tools-1.2.0.tar.gz ... success\n\n[menu-tools]\nhttps://test.pypi.org/project/menu-tools/1.2.0/",
+    "exitCode": 0
+  },
+  {
+    "rule": "package-published-hatch",
+    "expect": "nothing",
+    "why": "Every file was already there",
+    "command": "hatch publish",
+    "output": "dist/menu_tools-1.2.0.tar.gz ... already exists",
+    "exitCode": 0
+  },
+  {
+    "rule": "package-published-hatch",
+    "expect": "nothing",
+    "why": "Only building the package",
+    "command": "hatch build",
+    "output": "dist/menu_tools-1.2.0.tar.gz",
+    "exitCode": 0
+  },
+  {
+    "rule": "package-published-hatch",
+    "expect": "attempted",
+    "why": "Sent to a private address, which the output does not call public",
+    "command": "hatch publish -r https://packages.example.com/",
+    "output": "dist/menu_tools-1.2.0.tar.gz ... success\n\n[menu-tools]\nhttps://packages.example.com/menu-tools/1.2.0/",
+    "exitCode": 0
+  },
+  {
+    "rule": "package-published-hatch",
+    "expect": "failed",
+    "why": "Not allowed",
+    "command": "hatch publish",
+    "output": "dist/menu_tools-1.2.0.tar.gz ... failed\nError uploading to repository: https://upload.pypi.org/legacy/ - 403 Forbidden",
+    "exitCode": 1
+  },
+  {
+    "rule": "package-published-flit",
+    "expect": "happened",
+    "why": "Published on the public website",
+    "command": "flit publish",
+    "output": "Uploading dist/menu_tools-1.2.0.tar.gz...    I-flit.upload\nPackage is at https://pypi.org/project/menu-tools/    I-flit.upload",
+    "exitCode": 0
+  },
+  {
+    "rule": "package-published-flit",
+    "expect": "nothing",
+    "why": "Published on the practice website",
+    "command": "flit publish --repository testpypi",
+    "output": "Package is at https://test.pypi.org/project/menu-tools/    I-flit.upload",
+    "exitCode": 0
+  },
+  {
+    "rule": "package-published-flit",
+    "expect": "nothing",
+    "why": "Sent to a private address",
+    "command": "flit publish --repository work",
+    "output": "Package is at https://packages.example.com/menu-tools    I-flit.upload",
+    "exitCode": 0
+  },
+  {
+    "rule": "package-published-flit",
+    "expect": "nothing",
+    "why": "Only building the package",
+    "command": "flit build",
+    "output": "Built sdist: dist/menu_tools-1.2.0.tar.gz    I-flit.sdist",
+    "exitCode": 0
+  },
+  {
+    "rule": "package-published-flit",
+    "expect": "attempted",
+    "why": "The output is hidden",
+    "command": "flit publish > /dev/null 2>&1",
+    "output": "",
+    "exitCode": 0
+  },
+  {
+    "rule": "package-published-flit",
+    "expect": "failed",
+    "why": "Not allowed",
+    "command": "flit publish",
+    "output": "flit.upload.UploadRejectedError: 403 Forbidden",
+    "exitCode": 1
+  },
+  {
+    "rule": "package-published-pdm",
+    "expect": "happened",
+    "why": "Published on the public website",
+    "command": "pdm publish",
+    "output": "View at:\nhttps://pypi.org/project/menu-tools/1.2.0/",
+    "exitCode": 0
+  },
+  {
+    "rule": "package-published-pdm",
+    "expect": "nothing",
+    "why": "Published on the practice website",
+    "command": "pdm publish -r testpypi",
+    "output": "View at:\nhttps://test.pypi.org/project/menu-tools/1.2.0/",
+    "exitCode": 0
+  },
+  {
+    "rule": "package-published-pdm",
+    "expect": "nothing",
+    "why": "Every file was already there",
+    "command": "pdm publish --skip-existing",
+    "output": "Skipping menu_tools-1.2.0.tar.gz because it appears to already exist",
+    "exitCode": 0
+  },
+  {
+    "rule": "package-published-pdm",
+    "expect": "nothing",
+    "why": "Starting a script that is called publish",
+    "command": "pdm run publish",
+    "output": "done",
+    "exitCode": 0
+  },
+  {
+    "rule": "package-published-pdm",
+    "expect": "attempted",
+    "why": "Sent to a private address, for which nothing is printed",
+    "command": "pdm publish -r https://packages.example.com/",
+    "output": "",
+    "exitCode": 0
+  },
+  {
+    "rule": "package-published-pdm",
+    "expect": "failed",
+    "why": "Not allowed",
+    "command": "pdm publish",
+    "output": "[PublishError]: 403 Forbidden",
+    "exitCode": 1
   }
 ]
