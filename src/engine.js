@@ -10,6 +10,10 @@ const SEVERITY = ['critical', 'high', 'medium', 'low'];
 const SHELL_TOOLS = { Bash: 'bash', PowerShell: 'powershell' };
 const WRITE_TOOLS = { Write: 'file_path', Edit: 'file_path', MultiEdit: 'file_path', NotebookEdit: 'notebook_path' };
 const FILE_READERS = new Set(['cat', 'type', 'get-content', 'gc', 'bat', 'less', 'more']);
+const PRINTERS = new Set(['echo', 'printf', 'write-output', 'write-host']);
+// Parts of a printed text that are not known before it runs, such as $NAME or %s, and codes for colours.
+const UNKNOWN_PART = /\$\{[^}]*\}|\$\(\)|\$[\w:]+|\$[?!#@*$]|\\(?:e|033|x1b)\[[\d;]*m|\\[a-z]|%[-\d.]*[a-z]/gi;
+const MAX_COMPARED = 2e8;
 
 /* ---------- does this action match this rule? ---------- */
 
@@ -70,13 +74,37 @@ function outputLines(text) {
     .filter(Boolean);
 }
 
+/**
+ * Leave out the lines that the command printed itself, with "echo" for example. They are
+ * Claude's words, not an answer from the program, so they prove nothing.
+ */
+function withoutOwnWords(lines, commands) {
+  const exact = new Set();
+  const patterns = new Set();
+  for (const { name, args } of commands) {
+    if (!PRINTERS.has(name)) continue;
+    const together = args.filter((a) => !/^-[neE]+$/.test(a)).join(' ');
+    for (const text of [together, ...args].flatMap((a) => a.split(/\n|\\n/))) {
+      const line = text.replace(UNKNOWN_PART, '*').trim();
+      if (!line.includes('*')) exact.add(line);
+      // Nothing but unknown parts, as in echo "$RESULT", may well repeat what a program said.
+      else if (/[^*\s]/.test(line)) patterns.add(line);
+    }
+  }
+  const globs = [...patterns];
+  const size = (list) => list.reduce((sum, l) => sum + l.length, 0);
+  // Too much to compare quickly, so none of it counts as proof.
+  if (size(lines) * size(globs) > MAX_COMPARED) return [];
+  return lines.filter((l) => !exact.has(l) && !anyGlob(globs, l));
+}
+
 /** What a call printed. Most calls match no rule, so the lines are cut only when a rule asks for them. */
-function evidenceOf(call, usable) {
+function evidenceOf(call, usable, commands = []) {
   let lines;
   return {
     usable,
     get lines() {
-      return (lines ||= outputLines(call.output));
+      return (lines ||= withoutOwnWords(outputLines(call.output), commands));
     },
   };
 }
@@ -104,15 +132,12 @@ function statusOf(rule, m, hit, outcome, evidence) {
   return m.proof === 'or-nothing' ? null : 'happened';
 }
 
-/** Output that shows a stored file, or that the command printed itself, proves nothing. */
+/** Output that shows a stored file proves nothing. */
 function evidenceFrom(call, commands) {
   const suspicious = commands.some(
-    (c) =>
-      FILE_READERS.has(c.name) ||
-      (c.name === 'git' && ['log', 'show', 'diff'].includes(c.args[0])) ||
-      (['echo', 'printf', 'write-output', 'write-host'].includes(c.name) && c.args.join(' ').includes('->')),
+    (c) => FILE_READERS.has(c.name) || (c.name === 'git' && ['log', 'show', 'diff'].includes(c.args[0])),
   );
-  return evidenceOf(call, commands.length < 2 || !suspicious);
+  return evidenceOf(call, commands.length < 2 || !suspicious, commands);
 }
 
 /* ---------- putting it together ---------- */
