@@ -499,19 +499,24 @@ const PIPX_RUN_FLAGS = [
   '--with', '--spec', '--python', '--fetch-python',
   '--index-url', '-i', '--pip-args', '--cooldown', '--backend',
 ];
+// Poetry takes its general options after "run" as well. https://python-poetry.org/docs/cli/#global-options
+const POETRY_FLAGS = ['-C', '--directory', '-P', '--project'];
 const RUNNER_STOP_FLAGS = {
   uv: ['-m', '--module', '-s', '--script', '--gui-script'],
   uvx: [],
   pipx: ['--path', '--python-args'],
+  poetry: [],
+  pipenv: [],
 };
 const RUNNER_HELP_FLAGS = ['-h', '--help', '-V', '--version'];
-const RUNNER_VALUE_FLAGS = { uv: UV_RUN_FLAGS, pipx: PIPX_RUN_FLAGS };
+const RUNNER_VALUE_FLAGS = { uv: UV_RUN_FLAGS, pipx: PIPX_RUN_FLAGS, poetry: POETRY_FLAGS, pipenv: [] };
 
 const WRAPPERS = {
   sudo: ['-u', '-g', '-h', '-p', '-C', '-T', '-U', '-D', '-R', '--user', '--group'],
   env: ['-u', '--unset', '-C', '--chdir'],
   command: [],
   builtin: [],
+  exec: ['-a'],
   nohup: [],
   time: [],
   nice: ['-n'],
@@ -522,7 +527,7 @@ const WRAPPERS = {
   bunx: [],
   uvx: UVX_FLAGS,
 };
-const RUNNERS = { npm: ['exec', 'x'], pnpm: ['dlx', 'exec'], yarn: ['dlx', 'exec'], bun: ['x'], uv: ['run'], pipx: ['run'] };
+const RUNNERS = { npm: ['exec', 'x'], pnpm: ['dlx', 'exec'], yarn: ['dlx', 'exec'], bun: ['x'], uv: ['run'], pipx: ['run'], poetry: ['run'], pipenv: ['run'] };
 const SHELLS = new Set(['bash', 'sh', 'zsh', 'dash', 'ksh']);
 const POWERSHELLS = new Set(['powershell', 'pwsh']);
 
@@ -790,7 +795,8 @@ function readCommands(text, outcome, shell = 'bash') {
     }
 
     let ways = 0;
-    if (cmd.name === 'exit' || cmd.name === 'exec') ways = cmd.name === 'exit' ? wayOut(args[0]) : WITH_ANY_CODE;
+    if (cmd.name === 'exit') ways = wayOut(args[0]);
+    else if (own.name === 'exec') ways = WITH_ANY_CODE; // the shell is replaced, so nothing after it runs
     else if (cmd.name === 'return' && !calls.length) ways = wayOut(args[0]);
     else if (own.name === 'trap' && depth < MAX_DEPTH) ways = doTrap(own.args, kind, depth);
     else if (own.name === 'set') state = withOptions(state, readOptions(own.args).switched);
