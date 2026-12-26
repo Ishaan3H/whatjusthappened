@@ -184,7 +184,7 @@
             },
             "subcommand": {
               "$ref": "#/$defs/subcommands",
-              "description": "Leading plain words, such as \"db push\". An empty string means no plain words at all."
+              "description": "Leading plain words, such as \"db push\". An empty string means no plain words at all, and \"<path>\" means that the first one is clearly a file or folder, such as ./site or index.html."
             },
             "flagsAny": {
               "$ref": "#/$defs/strings"

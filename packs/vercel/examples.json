@@ -41,6 +41,38 @@
   },
   {
     "rule": "live-site-updated",
+    "expect": "happened",
+    "why": "A folder can be named without the word deploy",
+    "command": "vercel ./site --prod",
+    "output": "Production: https://shop.vercel.app",
+    "exitCode": 0
+  },
+  {
+    "rule": "live-site-updated",
+    "expect": "happened",
+    "why": "The options can come first",
+    "command": "vercel --prod ../shop/dist",
+    "output": "Production: https://shop.vercel.app",
+    "exitCode": 0
+  },
+  {
+    "rule": "live-site-updated",
+    "expect": "nothing",
+    "why": "A practice run for a folder",
+    "command": "vercel ./site --prod --dry",
+    "output": "Detected Next.js",
+    "exitCode": 0
+  },
+  {
+    "rule": "live-site-updated",
+    "expect": "nothing",
+    "why": "Only looking at one version, by its address",
+    "command": "vercel inspect shop-abc.vercel.app",
+    "output": "status Ready",
+    "exitCode": 0
+  },
+  {
+    "rule": "live-site-updated",
     "expect": "nothing",
     "why": "Building does not put anything online",
     "command": "vercel build --prod",
@@ -69,6 +101,14 @@
     "why": "The build broke",
     "command": "vercel --prod",
     "output": "Error: Command \"npm run build\" exited with 1",
+    "exitCode": 1
+  },
+  {
+    "rule": "live-site-updated",
+    "expect": "failed",
+    "why": "There is no such folder",
+    "command": "vercel ./site --prod",
+    "output": "Error: Could not find \"./site\"",
     "exitCode": 1
   },
   {
@@ -161,10 +201,34 @@
   },
   {
     "rule": "test-site-online",
+    "expect": "happened",
+    "why": "Putting one page online",
+    "command": "vercel index.html",
+    "output": "Preview: https://shop-abc.vercel.app",
+    "exitCode": 0
+  },
+  {
+    "rule": "test-site-online",
+    "expect": "happened",
+    "why": "Putting the folder it is in online",
+    "command": "vercel . --yes",
+    "output": "Preview: https://shop-abc.vercel.app",
+    "exitCode": 0
+  },
+  {
+    "rule": "test-site-online",
     "expect": "nothing",
     "why": "A practice run",
     "command": "vercel deploy --dry",
     "output": "Detected Next.js",
+    "exitCode": 0
+  },
+  {
+    "rule": "test-site-online",
+    "expect": "nothing",
+    "why": "A word that is not clearly a folder could be another command",
+    "command": "vercel whoami",
+    "output": "sam",
     "exitCode": 0
   },
   {

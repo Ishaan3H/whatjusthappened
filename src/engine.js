@@ -11,6 +11,9 @@ const SHELL_TOOLS = { Bash: 'bash', PowerShell: 'powershell' };
 const WRITE_TOOLS = { Write: 'file_path', Edit: 'file_path', MultiEdit: 'file_path', NotebookEdit: 'notebook_path' };
 const FILE_READERS = new Set(['cat', 'type', 'get-content', 'gc', 'bat', 'less', 'more']);
 
+// ./site, ../site, index.html or C:\site, but not "site", which could be the name of a command.
+const CLEARLY_A_PATH = /^(?!.*:\/\/).*[./\\]/;
+
 /* ---------- does this action match this rule? ---------- */
 
 function matchCommand(m, pack, cmd) {
@@ -25,11 +28,12 @@ function matchCommand(m, pack, cmd) {
   let rest = parsed.plain;
   if (m.subcommand) {
     const hit = m.subcommand.find((s) => {
+      if (s === '<path>') return CLEARLY_A_PATH.test(parsed.plain[0] || '');
       const parts = s.split(' ').filter(Boolean);
       return parts.length ? parts.every((p, i) => parsed.plain[i] === p) : parsed.plain.length === 0;
     });
     if (hit === undefined) return null;
-    rest = parsed.plain.slice(hit.split(' ').filter(Boolean).length);
+    if (hit !== '<path>') rest = parsed.plain.slice(hit.split(' ').filter(Boolean).length);
   }
   if (m.flagsAny && !m.flagsAny.some((f) => hasFlag(parsed, f))) return null;
   if (m.flagsNone && m.flagsNone.some((f) => hasFlag(parsed, f))) return null;

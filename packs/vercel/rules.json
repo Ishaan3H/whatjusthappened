@@ -67,7 +67,7 @@
         {
           "type": "command",
           "program": "vercel",
-          "subcommand": ["", "deploy", "redeploy"],
+          "subcommand": ["", "<path>", "deploy", "redeploy"],
           "flagsAny": ["--prod", "--environment=production", "--target=production", "-e=production"],
           "flagsNone": ["--dry", "--temporary", "-h", "--version", "-v", "--skip-domain"],
           "argsNone": ["wait"],
@@ -173,7 +173,7 @@
         {
           "type": "command",
           "program": "vercel",
-          "subcommand": ["", "deploy"],
+          "subcommand": ["", "<path>", "deploy"],
           "flagsNone": [
             "--dry",
             "--temporary",
