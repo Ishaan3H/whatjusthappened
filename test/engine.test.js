@@ -257,6 +257,26 @@ describe('results', () => {
     assert.deepEqual(statuses(items), ['vercel/live-site-updated:happened', 'vercel/live-site-updated:failed']);
     assert.deepEqual(statuses(worthShowing(items)), ['vercel/live-site-updated:happened']);
   });
+  test('not confirmed, then worked', () => {
+    const stopped = { exitCode: 143, output: 'Command timed out after 2m 0s' };
+    assert.deepEqual(statuses(run(bash('vercel --prod', stopped), bash('vercel --prod'))), ['vercel/live-site-updated:happened']);
+    assert.deepEqual(statuses(run(bash('rm -rf ./uploads/', stopped), bash('rm -rf uploads'))), ['files/folder-deleted:happened']);
+    assert.deepEqual(statuses(run(bash('rm -rf "$DIR"', stopped), bash('rm -rf "$DIR"'))), ['files/folder-deleted:happened']);
+  });
+  test('one thing worked, but another is not confirmed', () => {
+    const seen = (...calls) => run(...calls).map((i) => `${i.status} ${i.names.join(',')}`);
+    const shops = [bash('vercel project rm shop-a'), bash('vercel project rm shop-b', { result: false })];
+    assert.deepEqual(seen(...shops), ['happened shop-a', 'attempted shop-b']);
+    assert.deepEqual(seen(...shops.toReversed()), ['happened shop-a', 'attempted shop-b']);
+    assert.match(note(worthShowing(run(...shops))), /NOT CONFIRMED: .*\(shop-b\) It is not clear whether it worked/);
+    // What did work is not called unclear as well.
+    assert.deepEqual(seen(bash('rm -rf photos uploads; ls'), bash('rm -rf photos')), ['happened photos', 'attempted uploads']);
+  });
+  test('something not confirmed is kept when its name is hidden', () => {
+    const [done, unclear] = run(bash('rm -rf uploads'), bash('rm -rf "$DIR"; ls'));
+    assert.deepEqual([done.status, done.names, done.hidden], ['happened', ['uploads'], false]);
+    assert.deepEqual([unclear.status, unclear.names, unclear.hidden], ['attempted', [], true]);
+  });
   test('the note stops at five, most serious first', () => {
     const items = worthShowing(run(
       bash('git push', { output: pushed }), bash('chmod 777 a'), bash('rm -rf uploads'), bash('git reset --hard'),
