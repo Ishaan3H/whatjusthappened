@@ -2,7 +2,7 @@
 
 const { readCommands } = require('./shell');
 const { readArgs, hasFlag } = require('./args');
-const { globMatch, anyGlob, pathMatch, fileNameMatch } = require('./glob');
+const { globMatch, anyGlob, normalizePath, pathMatch, fileNameMatch } = require('./glob');
 const { safeToShow } = require('./redact');
 const { debug } = require('./debug');
 
@@ -190,6 +190,20 @@ function resultsFor(action, packs) {
 }
 
 /**
+ * Something not confirmed is left out when it is also known to have happened, for example
+ * at a second try. When the names differ it was about something else, so that part stays.
+ */
+function withoutConfirmed(items) {
+  const happened = new Map(items.filter((i) => i.status === 'happened').map((i) => [i.id, i.targets]));
+  return items.flatMap((item) => {
+    const done = item.status === 'attempted' && happened.get(item.id);
+    if (!done) return [item];
+    const targets = new Map([...item.targets].filter(([target]) => !done.has(target)));
+    return targets.size ? [{ ...item, targets }] : [];
+  });
+}
+
+/**
  * Explain a list of tool calls.
  * @returns {{id,service,status,severity,category,text,docs,count,names}[]} most serious first
  */
@@ -215,30 +229,28 @@ function explain(calls, packs) {
           text: r.rule.text,
           docs: r.rule.docs,
           count: 0,
-          names: [],
-          hidden: false,
+          targets: new Map(),
         };
         item.count++;
         item.order = order++;
-        for (const name of r.names) {
-          if (!safeToShow(name)) item.hidden = true;
-          else if (!item.names.includes(name)) item.names.push(name);
-        }
+        // "uploads" and "./uploads/" are the same thing, shown the way it was written first.
+        for (const name of r.names) if (!item.targets.has(normalizePath(name))) item.targets.set(normalizePath(name), name);
         items.set(key, item);
       }
     }
   }
-  const all = [...items.values()];
   const rank = { happened: 0, attempted: 1, failed: 2 };
-  return all
-    .filter((i) => i.status !== 'attempted' || !all.some((o) => o.id === i.id && o.status === 'happened'))
+  return withoutConfirmed([...items.values()])
     .sort(
       (a, b) =>
         SEVERITY.indexOf(a.severity) - SEVERITY.indexOf(b.severity) ||
         rank[a.status] - rank[b.status] ||
         b.order - a.order,
     )
-    .map(({ order: _, ...item }) => item);
+    .map(({ order: _, targets, ...item }) => {
+      const names = [...targets.values()];
+      return { ...item, names: names.filter(safeToShow), hidden: !names.every(safeToShow) };
+    });
 }
 
 /** What belongs in the short note: things that happened, plus serious things that may have. */
