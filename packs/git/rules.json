@@ -65,6 +65,10 @@
         "--title"
       ]
     },
+    "gh-gist": {
+      "names": ["gh"],
+      "valueFlags": ["-d", "--desc", "-f", "--filename"]
+    },
     "gh-secret": {
       "names": ["gh"],
       "valueFlags": [
@@ -176,6 +180,15 @@
           "type": "command",
           "program": "gh",
           "subcommand": ["repo delete"]
+        },
+        {
+          "type": "command",
+          "program": "gh-api",
+          "subcommand": ["api"],
+          "argsAny": ["repos/*", "/repos/*", "https://*/repos/*"],
+          "argsNone": ["*repos/*/*/*"],
+          "flagsAny": ["-X=DELETE", "--method=DELETE"],
+          "flagsNone": ["-h"]
         }
       ],
       "show": true,
@@ -186,6 +199,31 @@
         "check": "If you did not want this, act now: on GitHub go to your account Settings, then Repositories, then Deleted repositories. Keep any copy that is still on your computer."
       },
       "docs": "https://docs.github.com/en/repositories/creating-and-managing-repositories/restoring-a-deleted-repository"
+    },
+    {
+      "id": "github-file-shared",
+      "severity": "high",
+      "category": "live",
+      "match": [
+        {
+          "type": "command",
+          "program": "gh-gist",
+          "subcommand": ["gist create", "gist new"],
+          "flagsAny": ["--public", "-p"],
+          "flagsNone": ["-h"]
+        }
+      ],
+      "output": {
+        "happened": ["https://gist.github.com/*"],
+        "failed": ["X Failed to create gist*"]
+      },
+      "text": {
+        "happened": "A file or a piece of text was shared publicly on GitHub, on its own page.",
+        "attempted": "Claude tried to share a file or a piece of text publicly on GitHub, on its own page.",
+        "why": "Anyone on the internet can find it, read it and copy it. Deleting it later does not remove copies people already made.",
+        "check": "Sign in at gist.github.com, open the newest item and read it. If it holds a password, key or customer details, delete it there and change the password or key straight away."
+      },
+      "docs": "https://cli.github.com/manual/gh_gist_create"
     },
     {
       "id": "github-version-published",
