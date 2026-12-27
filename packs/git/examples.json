@@ -144,6 +144,118 @@
     "exitCode": 1
   },
   {
+    "rule": "github-project-deleted",
+    "expect": "happened",
+    "why": "Deleting a project through the general command",
+    "command": "gh api -X DELETE repos/sam/old-shop",
+    "output": "",
+    "exitCode": 0
+  },
+  {
+    "rule": "github-project-deleted",
+    "expect": "happened",
+    "why": "The same, with the long option",
+    "command": "gh api --method DELETE /repos/sam/old-shop",
+    "output": "",
+    "exitCode": 0
+  },
+  {
+    "rule": "github-project-deleted",
+    "expect": "nothing",
+    "why": "Deleting one line of work inside a project",
+    "command": "gh api -X DELETE repos/sam/shop/git/refs/heads/old-menu",
+    "output": "",
+    "exitCode": 0
+  },
+  {
+    "rule": "github-project-deleted",
+    "expect": "nothing",
+    "why": "Only looking at a project",
+    "command": "gh api repos/sam/old-shop",
+    "output": "{\"name\":\"old-shop\"}",
+    "exitCode": 0
+  },
+  {
+    "rule": "github-project-deleted",
+    "expect": "failed",
+    "why": "There is no project with that name",
+    "command": "gh api -X DELETE repos/sam/old-shop",
+    "output": "gh: Not Found (HTTP 404)",
+    "exitCode": 1
+  },
+  {
+    "rule": "github-file-shared",
+    "expect": "happened",
+    "why": "A file is shared publicly",
+    "command": "gh gist create --public notes.txt",
+    "output": "- Creating gist notes.txt\n✓ Created public gist notes.txt\nhttps://gist.github.com/sam/0a1b2c3d",
+    "exitCode": 0
+  },
+  {
+    "rule": "github-file-shared",
+    "expect": "happened",
+    "why": "The short option, with a description",
+    "command": "gh gist create notes.txt -d \"Menu ideas\" -p",
+    "output": "https://gist.github.com/sam/0a1b2c3d",
+    "exitCode": 0
+  },
+  {
+    "rule": "github-file-shared",
+    "expect": "happened",
+    "why": "The address proves it although the ending is hidden",
+    "command": "gh gist create --public notes.txt | tail -1; echo finished",
+    "output": "https://gist.github.com/sam/0a1b2c3d\nfinished",
+    "exitCode": 0
+  },
+  {
+    "rule": "github-file-shared",
+    "expect": "nothing",
+    "why": "Not listed publicly, which is the default",
+    "command": "gh gist create notes.txt",
+    "output": "https://gist.github.com/sam/0a1b2c3d",
+    "exitCode": 0
+  },
+  {
+    "rule": "github-file-shared",
+    "expect": "nothing",
+    "why": "The option is switched off",
+    "command": "gh gist create --public=false notes.txt",
+    "output": "https://gist.github.com/sam/0a1b2c3d",
+    "exitCode": 0
+  },
+  {
+    "rule": "github-file-shared",
+    "expect": "nothing",
+    "why": "The word is only part of the description",
+    "command": "gh gist create notes.txt --desc --public",
+    "output": "https://gist.github.com/sam/0a1b2c3d",
+    "exitCode": 0
+  },
+  {
+    "rule": "github-file-shared",
+    "expect": "nothing",
+    "why": "Only looking at a list",
+    "command": "gh gist list --public",
+    "output": "0a1b2c3d\tnotes.txt\t1 file\tpublic",
+    "exitCode": 0
+  },
+  {
+    "rule": "github-file-shared",
+    "expect": "attempted",
+    "why": "The ending is hidden and nothing was printed",
+    "command": "gh gist create --public notes.txt > /dev/null 2>&1; echo finished",
+    "output": "finished",
+    "exitCode": 0
+  },
+  {
+    "rule": "github-file-shared",
+    "expect": "failed",
+    "why": "The file is empty",
+    "command": "gh gist create --public notes.txt",
+    "output": "- Creating gist notes.txt\nX Failed to create gist: a gist file cannot be blank",
+    "exitCode": 1
+  },
+  {
     "rule": "github-version-published",
     "expect": "happened",
     "why": "Publishing a version",

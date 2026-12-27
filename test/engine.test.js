@@ -123,6 +123,42 @@ describe('Python program runners', () => {
   });
 });
 
+describe('commands started with poetry run, pipenv run and exec', () => {
+  const page = 'https://pypi.org/project/menu-tools/1.2.0/';
+  const uploads = [
+    'poetry run twine upload dist/*',
+    'poetry run python -m twine upload dist/*',
+    'poetry run -- twine upload dist/*',
+    'poetry run -C packages/menu twine upload dist/*',
+    'pipenv run twine upload dist/*',
+    'pipenv run --system twine upload dist/*',
+    'exec twine upload dist/*',
+  ];
+  for (const command of uploads) test(`${command} reaches the inner program`, () => {
+    assert.deepEqual(one(command, { output: page }), ['pypi/package-published-twine:happened']);
+  });
+  test('the other commands of these programs are read as before', () => {
+    assert.deepEqual(one('poetry publish'), ['pypi/package-published-poetry:happened']);
+    for (const command of ['poetry run --help twine upload', 'pipenv run -h', 'poetry add twine', 'pipenv install vercel', 'poetry run', 'exec']) {
+      assert.deepEqual(one(command, { output: page }), []);
+    }
+  });
+  test('exec with options, and inside another shell', () => {
+    for (const command of ['exec vercel --prod', 'exec -a site vercel --prod', 'cd app && exec vercel --prod', `bash -c 'exec vercel --prod'`]) {
+      assert.deepEqual(one(command), ['vercel/live-site-updated:happened']);
+    }
+    assert.deepEqual(one('exec vercel --prod', { exitCode: 1 }), ['vercel/live-site-updated:failed']);
+    assert.deepEqual(one('echo exec vercel --prod'), []);
+  });
+  test('nothing after exec is taken as done', () => {
+    assert.deepEqual(one('exec ls; rm -rf uploads'), ['files/folder-deleted:attempted']);
+    assert.deepEqual(one('if [ -f a ]; then exec ls; fi; rm -rf uploads'), ['files/folder-deleted:attempted']);
+  });
+  test('exec that only changes where the output goes does not end the shell', () => {
+    assert.deepEqual(one('exec > build.log 2>&1; rm -rf uploads'), ['files/folder-deleted:happened']);
+  });
+});
+
 describe('several commands chained together', () => {
   const rm = (command, options) => one(command, options).find((s) => s.startsWith('files/folder-deleted'));
   test('all joined by && and all worked', () => assert.match(rm('npm test && rm -rf a && ls'), /happened/));
@@ -147,6 +183,32 @@ describe('several commands chained together', () => {
   });
   test('output copied from a file proves nothing', () => {
     assert.deepEqual(one('git push; cat old.log', { output: pushed }), ['git/code-uploaded:attempted']);
+  });
+  describe('words that the command prints itself prove nothing', () => {
+    const clean = 'git/untracked-files-deleted';
+    const publish = 'npm/package-published';
+    const cases = [
+      ['a message before the work', 'echo "Removing untracked files" && git clean -fd', 'Removing untracked files', []],
+      ['a real line after the message', 'echo "Removing untracked files" && git clean -fd', 'Removing untracked files\nRemoving notes.txt', [`${clean}:happened`]],
+      ['a hopeful line after a failure', 'npm publish; echo "+ my-lib@1.2.0"', 'npm error code E403\n+ my-lib@1.2.0', [`${publish}:failed`]],
+      ['a hopeful line and nothing else', 'npm publish 2>/dev/null; echo "+ my-lib@1.2.0"', '+ my-lib@1.2.0', [`${publish}:attempted`]],
+      ['with names filled in', 'npm publish 2>/dev/null; echo "+ $NAME@${VERSION}"', '+ my-lib@1.2.0', [`${publish}:attempted`]],
+      ['with the answer of another command', 'npm publish 2>/dev/null; echo "+ my-lib@$(node -p 1)"', '+ my-lib@1', [`${publish}:attempted`]],
+      ['in colour', 'echo -e "\\033[33mRemoving files\\033[0m"; git clean -fd', '\x1b[33mRemoving files\x1b[0m', []],
+      ['in colour, from settings', 'echo -e "${RED}Removing files${OFF}"; git clean -fd', '\x1b[31mRemoving files\x1b[0m', []],
+      ['on several lines', 'echo "Tidying up\nRemoving files"; git clean -fd', 'Tidying up\nRemoving files', []],
+      ['written with \\n', 'echo "Tidying up\\nRemoving files"; git clean -fd', 'Tidying up\nRemoving files', []],
+      ['printf', 'printf "Removing %s\\n" "$dir"; git clean -fd', 'Removing old', []],
+      ['an arrow', 'git push 2>/dev/null; echo "1a2b3c4..9f8e7d6 main -> main"', '1a2b3c4..9f8e7d6 main -> main', ['git/code-uploaded:attempted']],
+      ['an arrow, and a real upload', 'echo "main -> main"; git push; git status', `main -> main\n${pushed}`, ['git/code-uploaded:happened']],
+      ['a repeated answer still counts', 'OUT=$(npm publish 2>&1); echo "$OUT"', '+ my-lib@1.2.0', [`${publish}:happened`]],
+      ['an exit code next to it does no harm', 'npm publish; echo "Exit code: $?"', '+ my-lib@1.2.0\nExit code: 0', [`${publish}:happened`]],
+    ];
+    for (const [name, command, output, expected] of cases) test(name, () => assert.deepEqual(one(command, { output }), expected));
+    test('in PowerShell', () => {
+      const command = 'Write-Host "Removing files" -ForegroundColor Yellow; git clean -fd';
+      assert.deepEqual(statuses(run(use('PowerShell', { command }, { output: 'Removing files' }))), []);
+    });
   });
   test('output printed before the work is done counts only with a good exit code', () => {
     const words = 'Something was sent out.';
@@ -305,6 +367,26 @@ describe('results', () => {
     assert.deepEqual(statuses(items), ['vercel/live-site-updated:happened', 'vercel/live-site-updated:failed']);
     assert.deepEqual(statuses(worthShowing(items)), ['vercel/live-site-updated:happened']);
   });
+  test('not confirmed, then worked', () => {
+    const stopped = { exitCode: 143, output: 'Command timed out after 2m 0s' };
+    assert.deepEqual(statuses(run(bash('vercel --prod', stopped), bash('vercel --prod'))), ['vercel/live-site-updated:happened']);
+    assert.deepEqual(statuses(run(bash('rm -rf ./uploads/', stopped), bash('rm -rf uploads'))), ['files/folder-deleted:happened']);
+    assert.deepEqual(statuses(run(bash('rm -rf "$DIR"', stopped), bash('rm -rf "$DIR"'))), ['files/folder-deleted:happened']);
+  });
+  test('one thing worked, but another is not confirmed', () => {
+    const seen = (...calls) => run(...calls).map((i) => `${i.status} ${i.names.join(',')}`);
+    const shops = [bash('vercel project rm shop-a'), bash('vercel project rm shop-b', { result: false })];
+    assert.deepEqual(seen(...shops), ['happened shop-a', 'attempted shop-b']);
+    assert.deepEqual(seen(...shops.toReversed()), ['happened shop-a', 'attempted shop-b']);
+    assert.match(note(worthShowing(run(...shops))), /NOT CONFIRMED: .*\(shop-b\) It is not clear whether it worked/);
+    // What did work is not called unclear as well.
+    assert.deepEqual(seen(bash('rm -rf photos uploads; ls'), bash('rm -rf photos')), ['happened photos', 'attempted uploads']);
+  });
+  test('something not confirmed is kept when its name is hidden', () => {
+    const [done, unclear] = run(bash('rm -rf uploads'), bash('rm -rf "$DIR"; ls'));
+    assert.deepEqual([done.status, done.names, done.hidden], ['happened', ['uploads'], false]);
+    assert.deepEqual([unclear.status, unclear.names, unclear.hidden], ['attempted', [], true]);
+  });
   test('the note stops at five, most serious first', () => {
     const items = worthShowing(run(
       bash('git push', { output: pushed }), bash('chmod 777 a'), bash('rm -rf uploads'), bash('git reset --hard'),
@@ -392,6 +474,10 @@ describe('speed and odd input', () => {
     const call = (command) => ({ tool: 'Bash', input: { command }, outcome: 'ok', get output() { return looked++, pushed; } });
     assert.deepEqual([explain([call('ls'), call('cat a && npm test')], packs), looked], [[], 0]);
     assert.deepEqual([statuses(explain([call('git push')], packs)), looked], [['git/code-uploaded:happened'], 1]);
+  });
+  quick('a lot of printed words and huge output', () => {
+    const command = `git push; ${`echo "$X${'a'.repeat(300)}b"; `.repeat(500)}ls`;
+    assert.deepEqual(one(command, { output: `${'a'.repeat(1900)}\n`.repeat(1000) }), ['git/code-uploaded:attempted']);
   });
   quick('huge output', () => assert.deepEqual(one('git push | cat', { output: 'x\n'.repeat(500000) }), ['git/code-uploaded:attempted']));
 });

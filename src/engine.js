@@ -2,7 +2,7 @@
 
 const { readCommands } = require('./shell');
 const { readArgs, hasFlag } = require('./args');
-const { globMatch, anyGlob, pathMatch, fileNameMatch } = require('./glob');
+const { globMatch, anyGlob, normalizePath, pathMatch, fileNameMatch } = require('./glob');
 const { safeToShow } = require('./redact');
 const { debug } = require('./debug');
 
@@ -10,6 +10,13 @@ const SEVERITY = ['critical', 'high', 'medium', 'low'];
 const SHELL_TOOLS = { Bash: 'bash', PowerShell: 'powershell' };
 const WRITE_TOOLS = { Write: 'file_path', Edit: 'file_path', MultiEdit: 'file_path', NotebookEdit: 'notebook_path' };
 const FILE_READERS = new Set(['cat', 'type', 'get-content', 'gc', 'bat', 'less', 'more']);
+const PRINTERS = new Set(['echo', 'printf', 'write-output', 'write-host']);
+// Parts of a printed text that are not known before it runs, such as $NAME or %s, and codes for colours.
+const UNKNOWN_PART = /\$\{[^}]*\}|\$\(\)|\$[\w:]+|\$[?!#@*$]|\\(?:e|033|x1b)\[[\d;]*m|\\[a-z]|%[-\d.]*[a-z]/gi;
+const MAX_COMPARED = 2e8;
+
+// ./site, ../site, index.html or C:\site, but not "site", which could be the name of a command.
+const CLEARLY_A_PATH = /^(?!.*:\/\/).*[./\\]/;
 
 /* ---------- does this action match this rule? ---------- */
 
@@ -25,11 +32,12 @@ function matchCommand(m, pack, cmd) {
   let rest = parsed.plain;
   if (m.subcommand) {
     const hit = m.subcommand.find((s) => {
+      if (s === '<path>') return CLEARLY_A_PATH.test(parsed.plain[0] || '');
       const parts = s.split(' ').filter(Boolean);
       return parts.length ? parts.every((p, i) => parsed.plain[i] === p) : parsed.plain.length === 0;
     });
     if (hit === undefined) return null;
-    rest = parsed.plain.slice(hit.split(' ').filter(Boolean).length);
+    if (hit !== '<path>') rest = parsed.plain.slice(hit.split(' ').filter(Boolean).length);
   }
   if (m.flagsAny && !m.flagsAny.some((f) => hasFlag(parsed, f))) return null;
   if (m.flagsNone && m.flagsNone.some((f) => hasFlag(parsed, f))) return null;
@@ -70,13 +78,37 @@ function outputLines(text) {
     .filter(Boolean);
 }
 
+/**
+ * Leave out the lines that the command printed itself, with "echo" for example. They are
+ * Claude's words, not an answer from the program, so they prove nothing.
+ */
+function withoutOwnWords(lines, commands) {
+  const exact = new Set();
+  const patterns = new Set();
+  for (const { name, args } of commands) {
+    if (!PRINTERS.has(name)) continue;
+    const together = args.filter((a) => !/^-[neE]+$/.test(a)).join(' ');
+    for (const text of [together, ...args].flatMap((a) => a.split(/\n|\\n/))) {
+      const line = text.replace(UNKNOWN_PART, '*').trim();
+      if (!line.includes('*')) exact.add(line);
+      // Nothing but unknown parts, as in echo "$RESULT", may well repeat what a program said.
+      else if (/[^*\s]/.test(line)) patterns.add(line);
+    }
+  }
+  const globs = [...patterns];
+  const size = (list) => list.reduce((sum, l) => sum + l.length, 0);
+  // Too much to compare quickly, so none of it counts as proof.
+  if (size(lines) * size(globs) > MAX_COMPARED) return [];
+  return lines.filter((l) => !exact.has(l) && !anyGlob(globs, l));
+}
+
 /** What a call printed. Most calls match no rule, so the lines are cut only when a rule asks for them. */
-function evidenceOf(call, usable) {
+function evidenceOf(call, usable, commands = []) {
   let lines;
   return {
     usable,
     get lines() {
-      return (lines ||= outputLines(call.output));
+      return (lines ||= withoutOwnWords(outputLines(call.output), commands));
     },
   };
 }
@@ -170,16 +202,13 @@ function statusOf(rule, m, hit, outcome, evidence) {
   return m.proof === 'or-nothing' ? null : 'happened';
 }
 
-/** Output that shows a stored file, or that the command printed itself, proves nothing. */
+/** Output that shows a stored file proves nothing. */
 function evidenceFrom(call, commands) {
   if (showsOldLines(commands)) return evidenceOf(call, false);
   const suspicious = commands.some(
-    (c) =>
-      FILE_READERS.has(c.name) ||
-      (c.name === 'git' && ['log', 'show', 'diff'].includes(c.args[0])) ||
-      (['echo', 'printf', 'write-output', 'write-host'].includes(c.name) && c.args.join(' ').includes('->')),
+    (c) => FILE_READERS.has(c.name) || (c.name === 'git' && ['log', 'show', 'diff'].includes(c.args[0])),
   );
-  return evidenceOf(call, commands.length < 2 || !suspicious);
+  return evidenceOf(call, commands.length < 2 || !suspicious, commands);
 }
 
 /* ---------- putting it together ---------- */
@@ -232,6 +261,20 @@ function resultsFor(action, packs) {
 }
 
 /**
+ * Something not confirmed is left out when it is also known to have happened, for example
+ * at a second try. When the names differ it was about something else, so that part stays.
+ */
+function withoutConfirmed(items) {
+  const happened = new Map(items.filter((i) => i.status === 'happened').map((i) => [i.id, i.targets]));
+  return items.flatMap((item) => {
+    const done = item.status === 'attempted' && happened.get(item.id);
+    if (!done) return [item];
+    const targets = new Map([...item.targets].filter(([target]) => !done.has(target)));
+    return targets.size ? [{ ...item, targets }] : [];
+  });
+}
+
+/**
  * Explain a list of tool calls.
  * @returns {{id,service,status,severity,category,text,docs,count,names}[]} most serious first
  */
@@ -257,30 +300,28 @@ function explain(calls, packs) {
           text: r.rule.text,
           docs: r.rule.docs,
           count: 0,
-          names: [],
-          hidden: false,
+          targets: new Map(),
         };
         item.count++;
         item.order = order++;
-        for (const name of r.names) {
-          if (!safeToShow(name)) item.hidden = true;
-          else if (!item.names.includes(name)) item.names.push(name);
-        }
+        // "uploads" and "./uploads/" are the same thing, shown the way it was written first.
+        for (const name of r.names) if (!item.targets.has(normalizePath(name))) item.targets.set(normalizePath(name), name);
         items.set(key, item);
       }
     }
   }
-  const all = [...items.values()];
   const rank = { happened: 0, attempted: 1, failed: 2 };
-  return all
-    .filter((i) => i.status !== 'attempted' || !all.some((o) => o.id === i.id && o.status === 'happened'))
+  return withoutConfirmed([...items.values()])
     .sort(
       (a, b) =>
         SEVERITY.indexOf(a.severity) - SEVERITY.indexOf(b.severity) ||
         rank[a.status] - rank[b.status] ||
         b.order - a.order,
     )
-    .map(({ order: _, ...item }) => item);
+    .map(({ order: _, targets, ...item }) => {
+      const names = [...targets.values()];
+      return { ...item, names: names.filter(safeToShow), hidden: !names.every(safeToShow) };
+    });
 }
 
 /** What belongs in the short note: things that happened, plus serious things that may have. */

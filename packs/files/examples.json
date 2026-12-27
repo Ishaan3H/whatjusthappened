@@ -192,6 +192,46 @@
   },
   {
     "rule": "open-to-everyone",
+    "expect": "happened",
+    "why": "Everyone can read and change the file, but not run it",
+    "command": "chmod 666 orders.csv",
+    "output": "",
+    "exitCode": 0
+  },
+  {
+    "rule": "open-to-everyone",
+    "expect": "happened",
+    "why": "Written with letters instead of numbers",
+    "command": "chmod -R go+w public",
+    "output": "",
+    "exitCode": 0
+  },
+  {
+    "rule": "open-to-everyone",
+    "expect": "nothing",
+    "why": "Only the owner and their group can change the file",
+    "command": "chmod 664 orders.csv",
+    "output": "",
+    "exitCode": 0
+  },
+  {
+    "rule": "open-to-everyone",
+    "expect": "nothing",
+    "why": "Without a letter in front, the computer's own settings normally keep everyone else out",
+    "command": "chmod +w orders.csv",
+    "output": "",
+    "exitCode": 0
+  },
+  {
+    "rule": "open-to-everyone",
+    "expect": "nothing",
+    "why": "Stopping everyone else from changing the file",
+    "command": "chmod o-w orders.csv",
+    "output": "",
+    "exitCode": 0
+  },
+  {
+    "rule": "open-to-everyone",
     "expect": "nothing",
     "why": "Normal settings for a program",
     "command": "chmod 755 start.sh",
