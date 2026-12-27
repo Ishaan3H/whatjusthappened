@@ -786,7 +786,7 @@ function readCommands(text, outcome, shell = 'bash') {
       state.functions[node.name] = node.body;
       return 0;
     }
-    let mine = result === 'passed' ? 'ok' : result;
+    const mine = result === 'passed' ? 'ok' : result;
     if (node.type !== 'command') {
       if (node.writes) report({ name: '', args: [], writes: node.writes, outcome: null, shell: kind });
       if (node.type !== 'subshell') return walk(node.script, node.type === 'group' ? result : null, kind, depth, ignored);
@@ -798,8 +798,6 @@ function readCommands(text, outcome, shell = 'bash') {
     // "command -v name" only asks where a program is.
     const asks = own.name === 'command' && /^-[pvV]*[vV]/.test(own.args[0] || '');
     const words = kind === 'powershell' ? afterAssignment(node.words) : node.words;
-    // It is not certain that a failed command still counts as one when its result is stored.
-    if (words !== node.words && mine === 'ok') mine = null;
     const cmd = asks ? { name: 'command', args: node.words.slice(1) } : unwrap(words);
     if (!cmd) {
       if (node.writes.length) report({ name: '', args: [], writes: node.writes, outcome: mine, shell: kind });

@@ -188,9 +188,9 @@ describe('Windows', () => {
   });
   test('a command whose result is stored', () => {
     for (const command of ['$out = vercel --prod', '$out=vercel --prod', '$out= vercel --prod', '$out =vercel --prod', '$script:out = vercel --prod 2>&1', '$log += vercel --prod', '$a = $b = vercel --prod']) {
-      assert.deepEqual(ps(command), ['vercel/live-site-updated:attempted'], command);
+      assert.deepEqual(ps(command), ['vercel/live-site-updated:happened'], command);
     }
-    assert.deepEqual(ps('$null = Remove-Item -Recurse uploads'), ['files/folder-deleted:attempted']);
+    assert.deepEqual(ps('$null = Remove-Item -Recurse uploads'), ['files/folder-deleted:happened']);
     assert.deepEqual(statuses(run(use('PowerShell', { command: '$out = vercel --prod' }, { exitCode: 1 }))), ['vercel/live-site-updated:failed']);
     assert.deepEqual(statuses(run(use('PowerShell', { command: '$out = npm publish; $out' }, { output: '+ my-lib@1.2.0' }))), ['npm/package-published:happened']);
   });
