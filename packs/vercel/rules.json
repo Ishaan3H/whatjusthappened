@@ -69,7 +69,7 @@
           "program": "vercel",
           "subcommand": ["remove", "rm"],
           "minArgs": 1,
-          "flagsNone": ["--safe", "-h"],
+          "flagsNone": ["--safe", "-s", "-h"],
           "unconfirmedFlags": ["--yes", "-y"]
         }
       ],

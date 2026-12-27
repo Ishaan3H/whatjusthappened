@@ -74,6 +74,14 @@
   {
     "rule": "site-removed",
     "expect": "nothing",
+    "why": "The short way to keep the versions that are in use",
+    "command": "vercel rm old-shop -s",
+    "output": "Success! Removed 2 deployments [1s]",
+    "exitCode": 0
+  },
+  {
+    "rule": "site-removed",
+    "expect": "nothing",
     "why": "Without a name there is nothing to remove",
     "command": "vercel remove",
     "output": "",
