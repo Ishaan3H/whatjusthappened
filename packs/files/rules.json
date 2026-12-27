@@ -172,7 +172,33 @@
         {
           "type": "command",
           "program": "chmod",
-          "argsAny": ["777", "0777", "a+rwx", "ugo+rwx", "a=rwx", "o+w", "a+w", "o+rwx"]
+          "argsAny": [
+            "777",
+            "0777",
+            "776",
+            "766",
+            "757",
+            "666",
+            "0666",
+            "a+w",
+            "a+rw",
+            "a+rwx",
+            "a=rw",
+            "a=rwx",
+            "ugo+w",
+            "ugo+rw",
+            "ugo+rwx",
+            "ugo=rw",
+            "ugo=rwx",
+            "go+w",
+            "go+rw",
+            "go+rwx",
+            "o+w",
+            "o+rw",
+            "o+rwx",
+            "o=rw",
+            "o=rwx"
+          ]
         }
       ],
       "show": true,
