@@ -92,6 +92,61 @@
         "--project",
         "-P"
       ]
+    },
+    "hatch": {
+      "names": [
+        "hatch"
+      ],
+      "valueFlags": [
+        "-e",
+        "--env",
+        "-p",
+        "--project",
+        "--publisher",
+        "-r",
+        "--repo",
+        "-u",
+        "--user",
+        "-a",
+        "--auth",
+        "--ca-cert",
+        "--client-cert",
+        "--client-key",
+        "-o",
+        "--option"
+      ]
+    },
+    "flit": {
+      "names": [
+        "flit"
+      ],
+      "valueFlags": [
+        "-f",
+        "--ini-file",
+        "--format",
+        "--pypirc",
+        "--repository"
+      ]
+    },
+    "pdm": {
+      "names": [
+        "pdm"
+      ],
+      "valueFlags": [
+        "-r",
+        "--repository",
+        "-u",
+        "--username",
+        "-P",
+        "--password",
+        "-i",
+        "--identity",
+        "-c",
+        "--comment",
+        "-d",
+        "--dest",
+        "--ca-certs"
+      ]
     }
   },
   "rules": [
@@ -198,6 +253,98 @@
         "check": "Open the package page on pypi.org and check that nothing private is inside. If a password or key is there, change it straight away."
       },
       "docs": "https://python-poetry.org/docs/cli/#publish"
+    },
+    {
+      "id": "package-published-hatch",
+      "severity": "critical",
+      "category": "live",
+      "match": [
+        {
+          "type": "command",
+          "program": "hatch",
+          "subcommand": [
+            "publish"
+          ],
+          "proof": "required"
+        }
+      ],
+      "output": {
+        "happened": [
+          "https://pypi.org/project/*"
+        ],
+        "nothing": [
+          "https://test.pypi.org/project/*",
+          "* already exists"
+        ]
+      },
+      "text": {
+        "happened": "A Python package was published on the public PyPI website.",
+        "attempted": "Claude tried to publish a Python package, and where it went is not confirmed.",
+        "why": "Anyone can download packages from PyPI and look inside them. PyPI does not let the same file name be used again, even after a release is deleted, so a fix needs a new version number.",
+        "check": "Open the package page on pypi.org and check that nothing private is inside. If a password or key is there, change it straight away."
+      },
+      "docs": "https://hatch.pypa.io/latest/publish/"
+    },
+    {
+      "id": "package-published-flit",
+      "severity": "critical",
+      "category": "live",
+      "match": [
+        {
+          "type": "command",
+          "program": "flit",
+          "subcommand": [
+            "publish"
+          ],
+          "proof": "required"
+        }
+      ],
+      "output": {
+        "happened": [
+          "Package is at https://pypi.org/project/*"
+        ],
+        "nothing": [
+          "Package is at http*"
+        ]
+      },
+      "text": {
+        "happened": "A Python package was published on the public PyPI website.",
+        "attempted": "Claude tried to publish a Python package, and where it went is not confirmed.",
+        "why": "Anyone can download packages from PyPI and look inside them. PyPI does not let the same file name be used again, even after a release is deleted, so a fix needs a new version number.",
+        "check": "Open the package page on pypi.org and check that nothing private is inside. If a password or key is there, change it straight away."
+      },
+      "docs": "https://flit.pypa.io/en/stable/upload.html"
+    },
+    {
+      "id": "package-published-pdm",
+      "severity": "critical",
+      "category": "live",
+      "match": [
+        {
+          "type": "command",
+          "program": "pdm",
+          "subcommand": [
+            "publish"
+          ],
+          "proof": "required"
+        }
+      ],
+      "output": {
+        "happened": [
+          "https://pypi.org/project/*"
+        ],
+        "nothing": [
+          "https://test.pypi.org/project/*",
+          "*Skipping * because it appears to already exist*"
+        ]
+      },
+      "text": {
+        "happened": "A Python package was published on the public PyPI website.",
+        "attempted": "Claude tried to publish a Python package, and where it went is not confirmed.",
+        "why": "Anyone can download packages from PyPI and look inside them. PyPI does not let the same file name be used again, even after a release is deleted, so a fix needs a new version number.",
+        "check": "Open the package page on pypi.org and check that nothing private is inside. If a password or key is there, change it straight away."
+      },
+      "docs": "https://pdm-project.org/en/latest/usage/publish/"
     }
   ]
 }
