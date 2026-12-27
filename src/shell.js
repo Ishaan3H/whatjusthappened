@@ -645,9 +645,10 @@ const wayOut = (code) => (/^\d+$/.test(code || '') && Number(code) % 256 !== 0 ?
 /**
  * List every command the text would start.
  * writes holds the files that ">" and ">>" write to. fresh, if there are any, holds those that ">" starts afresh.
+ * The result is in the order for the note. inOrder is filled with the same commands in the order in which they run.
  * @returns {{name:string,args:string[],writes:string[],fresh?:string[],outcome:('ok'|'fail'|null),shell:string}[]}
  */
-function readCommands(text, outcome, shell = 'bash') {
+function readCommands(text, outcome, shell = 'bash', inOrder = []) {
   if (typeof text !== 'string' || text.length > MAX_LENGTH) return [];
   const found = [];
   // stopOnError: set -e is known to be on. pipefail: true, false, or null when not known.
@@ -742,7 +743,9 @@ function readCommands(text, outcome, shell = 'bash') {
   const written = ({ writes, fresh }) => (fresh ? { writes, fresh } : { writes });
 
   function report(command) {
-    if (!calls.length) found.push(command);
+    if (calls.length) return;
+    found.push(command);
+    inOrder.push(command);
   }
 
   /** What calling a function does to the shell. */

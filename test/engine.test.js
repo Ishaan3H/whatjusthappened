@@ -251,6 +251,8 @@ describe('several commands chained together', () => {
       'npm publish &>> publish.log; tail publish.log',
       'npm publish 2>&1 | tee -a publish.log; tail publish.log',
       'npm publish > publish.log 2>&1; tail publish.log old-publish.log',
+      'tail -3 publish.log; npm publish > publish.log 2>&1; ls',
+      'tail -3 publish.log && npm publish > publish.log 2>&1; ls',
     ];
     for (const command of doubtful) test(command, () => assert.equal(publish(command), 'npm/package-published:attempted'));
     const proof = [
@@ -262,6 +264,7 @@ describe('several commands chained together', () => {
       "npm publish 2>&1 | awk -v n=1 '{print $0}' n=2; ls",
       'npm publish > publish.log 2>&1; tail -5 publish.log',
       'npm publish &> ./publish.log; tail -5 publish.log',
+      'npm publish > publish.log 2>&1 && tail -5 publish.log; ls',
       '(cd lib && npm publish) > publish.log 2>&1; tail -5 publish.log',
       'npm publish 2>&1 | tee publish.log; grep my-lib publish.log',
       "sed -i 's/1.0.0/1.1.0/' package.json; npm publish; ls",

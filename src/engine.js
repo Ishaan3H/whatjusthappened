@@ -156,22 +156,24 @@ function filesShown({ name, args }) {
   return files.length || !has(reader.allFiles) ? files.map(samePath) : ['.'];
 }
 
-/** Files that were started afresh in this same call, with ">" or "tee". What they hold is new. */
-function freshFiles(commands) {
-  const files = commands.flatMap(({ name, args, fresh = [] }) => {
-    if (name !== 'tee') return fresh;
-    const parsed = readArgs(args);
-    return hasFlag(parsed, '-a') || hasFlag(parsed, '--append') ? fresh : [...fresh, ...parsed.plain];
-  });
-  return new Set(files.map(samePath));
+/** Files that this command starts afresh, with ">" or "tee". What they hold is new. */
+function freshFiles({ name, args, fresh = [] }) {
+  if (name !== 'tee') return fresh;
+  const parsed = readArgs(args);
+  return hasFlag(parsed, '-a') || hasFlag(parsed, '--append') ? fresh : [...fresh, ...parsed.plain];
 }
 
-/** Whether some of the output may be old lines from a stored file. */
-function showsOldLines(commands) {
-  const shown = commands.flatMap(filesShown);
-  if (!shown.length) return false;
-  const fresh = freshFiles(commands);
-  return shown.some((file) => !fresh.has(file));
+/**
+ * Whether some of the output may be old lines from a stored file. A file is new only
+ * once it was started afresh, so the commands must be in the order in which they run.
+ */
+function showsOldLines(inOrder) {
+  const fresh = new Set();
+  return inOrder.some((command) => {
+    const old = filesShown(command).some((file) => !fresh.has(file));
+    for (const file of freshFiles(command)) fresh.add(samePath(file));
+    return old;
+  });
 }
 
 /**
@@ -203,8 +205,8 @@ function statusOf(rule, m, hit, outcome, evidence) {
 }
 
 /** Output that shows a stored file proves nothing. */
-function evidenceFrom(call, commands) {
-  if (showsOldLines(commands)) return evidenceOf(call, false);
+function evidenceFrom(call, commands, inOrder) {
+  if (showsOldLines(inOrder)) return evidenceOf(call, false, commands);
   const suspicious = commands.some(
     (c) => FILE_READERS.has(c.name) || (c.name === 'git' && ['log', 'show', 'diff'].includes(c.args[0])),
   );
@@ -216,8 +218,9 @@ function evidenceFrom(call, commands) {
 function actionsIn(call) {
   const shell = SHELL_TOOLS[call.tool];
   if (shell) {
-    const commands = readCommands(call.input.command, call.outcome, shell);
-    const evidence = evidenceFrom(call, commands);
+    const inOrder = [];
+    const commands = readCommands(call.input.command, call.outcome, shell, inOrder);
+    const evidence = evidenceFrom(call, commands, inOrder);
     return commands.map((cmd) => ({ cmd, writes: cmd.writes, outcome: cmd.outcome, evidence }));
   }
   const evidence = evidenceOf(call, true);
