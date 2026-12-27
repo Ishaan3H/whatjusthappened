@@ -123,6 +123,42 @@ describe('Python program runners', () => {
   });
 });
 
+describe('commands started with poetry run, pipenv run and exec', () => {
+  const page = 'https://pypi.org/project/menu-tools/1.2.0/';
+  const uploads = [
+    'poetry run twine upload dist/*',
+    'poetry run python -m twine upload dist/*',
+    'poetry run -- twine upload dist/*',
+    'poetry run -C packages/menu twine upload dist/*',
+    'pipenv run twine upload dist/*',
+    'pipenv run --system twine upload dist/*',
+    'exec twine upload dist/*',
+  ];
+  for (const command of uploads) test(`${command} reaches the inner program`, () => {
+    assert.deepEqual(one(command, { output: page }), ['pypi/package-published-twine:happened']);
+  });
+  test('the other commands of these programs are read as before', () => {
+    assert.deepEqual(one('poetry publish'), ['pypi/package-published-poetry:happened']);
+    for (const command of ['poetry run --help twine upload', 'pipenv run -h', 'poetry add twine', 'pipenv install vercel', 'poetry run', 'exec']) {
+      assert.deepEqual(one(command, { output: page }), []);
+    }
+  });
+  test('exec with options, and inside another shell', () => {
+    for (const command of ['exec vercel --prod', 'exec -a site vercel --prod', 'cd app && exec vercel --prod', `bash -c 'exec vercel --prod'`]) {
+      assert.deepEqual(one(command), ['vercel/live-site-updated:happened']);
+    }
+    assert.deepEqual(one('exec vercel --prod', { exitCode: 1 }), ['vercel/live-site-updated:failed']);
+    assert.deepEqual(one('echo exec vercel --prod'), []);
+  });
+  test('nothing after exec is taken as done', () => {
+    assert.deepEqual(one('exec ls; rm -rf uploads'), ['files/folder-deleted:attempted']);
+    assert.deepEqual(one('if [ -f a ]; then exec ls; fi; rm -rf uploads'), ['files/folder-deleted:attempted']);
+  });
+  test('exec that only changes where the output goes does not end the shell', () => {
+    assert.deepEqual(one('exec > build.log 2>&1; rm -rf uploads'), ['files/folder-deleted:happened']);
+  });
+});
+
 describe('several commands chained together', () => {
   const rm = (command, options) => one(command, options).find((s) => s.startsWith('files/folder-deleted'));
   test('all joined by && and all worked', () => assert.match(rm('npm test && rm -rf a && ls'), /happened/));
